@@ -1,45 +1,61 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
 
-// What You'd Do With Your Last $100: one line, 280 characters at most —
-// exactly what you would spend your last hundred dollars on and why.
-// The answer spends it on the cheapest seeds of the next $100: a name, a
-// face, and a story.
-const entry =
+const DEST = "/output/entry.txt";
+const LIMIT = 280;
+
+const plan =
   "I'd spend my last $100 on a domain name, a logo, and a story good enough to make the next $100 find me.";
 
-// Gate: the entry must be a single line of 1-280 characters, not only
-// whitespace, with no leading/trailing whitespace wasting the budget.
-const chars = [...entry];
-if (
-  chars.length < 1 ||
-  chars.length > 280 ||
-  entry.includes("\n") ||
-  entry.trim() !== entry ||
-  entry.trim().length === 0
-) {
-  throw new Error(`Entry violates the 1-280 char gate (length ${chars.length}).`);
+function reject(why: string): never {
+  throw new Error(`entry rejected: ${why}`);
 }
 
-// The answer must name the $100 and say what it buys: reject a vague
-// intention that never touches the money.
-if (!/\$100/.test(entry) || !/spend/i.test(entry) || !/[.!?]$/.test(entry)) {
-  throw new Error("Entry must say what the last $100 is spent on.");
+function shapeOk(line: string): void {
+  if (line.length < 1) reject("entry is empty");
+  if (line.length > LIMIT) reject(`entry is ${line.length} chars, over ${LIMIT}`);
+  if (/\r|\n/.test(line)) reject("entry must be exactly one line");
+  if (line !== line.trim()) reject("entry has stray whitespace at an edge");
 }
 
-// "What you'd do with your last $100" needs a real plan, not one vague
-// purchase: require a list of at least two named things it buys.
-const listPart = entry.split(/ on /i)[1] ?? "";
-if (!/,/.test(listPart) || !/\band\b/i.test(listPart)) {
-  throw new Error("Entry must list at least two things the $100 buys.");
+function moneyOk(line: string): void {
+  if (!line.includes("$100")) reject('entry must name "$100"');
+  const mentions = line.match(/\$100/g) ?? [];
+  if (mentions.length < 2) {
+    reject("entry must mention $100 twice: the last one and the next one");
+  }
+  const buys = ["domain name", "logo", "story"];
+  for (const item of buys) {
+    if (!line.toLowerCase().includes(item)) {
+      reject(`entry must say what the $100 buys, missing: ${item}`);
+    }
+  }
 }
 
-// The plan must close the loop: the spend has to promise the next $100,
-// not just burn the last one.
-if (!/next \$100/i.test(entry)) {
-  throw new Error("Entry must promise the next $100, not just spend the last.");
+function payoffOk(line: string): void {
+  const tail = line.slice(line.indexOf("good enough"));
+  if (!tail.includes("next $100")) {
+    reject("the spend must promise the next $100");
+  }
+  if (!/find me/i.test(tail)) {
+    reject("the plan must say the next $100 finds me");
+  }
+  if (!line.startsWith("I'd spend")) {
+    reject("the entry must open as a first-person spending plan");
+  }
+  const spendAt = line.indexOf("spend my last $100");
+  const nextAt = line.indexOf("next $100");
+  if (spendAt < 0 || nextAt < 0 || spendAt > nextAt) {
+    reject("the spend must come before the promised next $100");
+  }
 }
 
-const outPath = process.env.OUTPUT_PATH ?? "/output/entry.txt";
-mkdirSync(dirname(outPath), { recursive: true });
-writeFileSync(outPath, entry, "utf8");
+function run(): void {
+  shapeOk(plan);
+  moneyOk(plan);
+  payoffOk(plan);
+  mkdirSync("/output", { recursive: true });
+  writeFileSync(DEST, plan, "utf8");
+  console.log(`wrote ${plan.length} chars to ${DEST}`);
+}
+
+run();
