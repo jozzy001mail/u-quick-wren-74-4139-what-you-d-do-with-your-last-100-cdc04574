@@ -34,6 +34,12 @@ if (!/,/.test(listPart) || !/\band\b/i.test(listPart)) {
   throw new Error("Entry must list at least two things the $100 buys.");
 }
 
+// The plan must close the loop: the spend has to promise the next $100,
+// not just burn the last one.
+if (!/next \$100/i.test(entry)) {
+  throw new Error("Entry must promise the next $100, not just spend the last.");
+}
+
 const outPath = process.env.OUTPUT_PATH ?? "/output/entry.txt";
 mkdirSync(dirname(outPath), { recursive: true });
 writeFileSync(outPath, entry, "utf8");
